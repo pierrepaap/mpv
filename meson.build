@@ -1016,6 +1016,15 @@ if features['drm']
                      'video/out/vo_drm.c')
 endif
 
+# rkmpp hwdevice is only provided by ffmpeg-rockchip (AV_HWDEVICE_TYPE_RKMPP).
+# Disabled (and video/rkmpp.c not built) when building against upstream ffmpeg.
+features += {'rkmpp': cc.has_header_symbol('libavutil/hwcontext.h',
+                                           'AV_HWDEVICE_TYPE_RKMPP',
+                                           dependencies: libavutil)}
+if features['rkmpp']
+    sources += files('video/rkmpp.c')
+endif
+
 gbm_opt = get_option('gbm').require(
     features['drm'],
     error_message: 'drm was not found!'
