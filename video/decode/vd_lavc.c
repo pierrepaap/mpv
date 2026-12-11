@@ -29,6 +29,7 @@
 #include <libavutil/intreadwrite.h>
 #include <libavutil/pixdesc.h>
 
+#include "config.h"
 #include "mpv_talloc.h"
 #include "common/msg.h"
 #include "options/m_config.h"
@@ -485,6 +486,25 @@ static AVBufferRef *hwdec_create_dev(struct mp_filter *vd,
         if (hw_ctx && hw_ctx->av_device_ref)
             return av_buffer_ref(hw_ctx->av_device_ref);
     }
+
+#if HAVE_RKMPP
+    // ffmpeg-rockchip's rkmpp decoder needs an AV_HWDEVICE_TYPE_RKMPP device,
+    // but no VO interop registers one (drmprime registers AV_HWDEVICE_TYPE_DRM),
+    // so the lookup above returns NULL and hwdec=rkmpp would fall back to
+    // software. Fall back to a standalone device, like the copy path does.
+    if (hwdec->lavc_device == AV_HWDEVICE_TYPE_RKMPP) {
+        const struct hwcontext_fns *fns =
+            hwdec_get_hwcontext_fns(hwdec->lavc_device);
+        if (fns && fns->create_dev) {
+            struct hwcontext_create_dev_params params = {
+                .probing = autoprobe,
+            };
+            AVBufferRef *ref = fns->create_dev(vd->global, vd->log, &params);
+            if (ref)
+                return ref;
+        }
+    }
+#endif
 
     return NULL;
 }
