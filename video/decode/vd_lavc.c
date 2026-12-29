@@ -382,7 +382,19 @@ static void add_all_hwdec_methods(struct hwdec_info **infos, int *num_infos)
                 // Usually we want to prefer using hw_frames_ctx for true
                 // hwaccels only, but we actually don't have any way to detect
                 // those, so always use hw_frames_ctx if offered.
-                if (cfg->methods & AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX) {
+                bool use_frames =
+                    cfg->methods & AV_CODEC_HW_CONFIG_METHOD_HW_FRAMES_CTX;
+#if HAVE_RKMPP
+                // The rkmpp decoders advertise HW_FRAMES_CTX but have no
+                // frame_params callback, so avcodec_get_hw_frames_parameters()
+                // always fails and mpv falls back to software. This is only
+                // reached if the pixel format is known at open time (MPEG-TS,
+                // HLS). Use the device method, which they do implement.
+                if (cfg->device_type == AV_HWDEVICE_TYPE_RKMPP &&
+                    (cfg->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX))
+                    use_frames = false;
+#endif
+                if (use_frames) {
                     info.use_hw_frames = true;
                 } else {
                     info.use_hw_device = true;
